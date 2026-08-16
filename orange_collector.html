@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Orange Collector</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --panel:#0f1724;
+    --accent:#ff9f1c;
+    --muted:#9aa4b2;
+    --card:#0d1622;
+  }
+  html,body{
+    height:100%;
+    margin:0;
+    font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg,#061018 0%, #0b1220 60%);
+    color:#e6eef6;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select:none;
+    user-select:none;
+  }
+
+  /* Layout */
+  .app{
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+    gap:8px;
+    padding:10px;
+    box-sizing:border-box;
+  }
+
+  .topbar{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .counters{
+    display:flex;
+    gap:12px;
+    align-items:center;
+  }
+  .counter{
+    background:rgba(255,255,255,0.03);
+    padding:8px 12px;
+    border-radius:10px;
+    display:flex;
+    gap:8px;
+    align-items:center;
+    min-width:120px;
+  }
+  .counter .label{
+    font-size:12px;
+    color:var(--muted);
+  }
+  .counter .value{
+    font-size:18px;
+    font-weight:700;
+    color:var(--accent);
+  }
+  .controls{
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  button.simple{
+    background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));
+    border:1px solid rgba(255,255,255,0.03);
+    color:inherit;
+    padding:8px 12px;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:600;
+  }
+
+  /* Canvas wrapper resizes responsively */
+  .game-wrap{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    min-height:260px;
+  }
+
+  canvas#game{
+    width:100%;
+    max-width:900px;
+    height:70vh;
+    max-height:820px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.05));
+    border-radius:14px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+    touch-action:none; /* allow custom touch handling */
+  }
+
+  /* On-screen controls for mobile */
+  .onscreen-ctrls{
+    position:absolute;
+    bottom:18px;
+    left:18px;
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  .dir-btn{
+    width:56px;
+    height:56px;
+    border-radius:12px;
+    background:rgba(255,255,255,0.04);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:20px;
+    color:var(--muted);
+    border:1px solid rgba(255,255,255,0.03);
+    user-select:none;
+  }
+
+  .shop-panel{
+    position:absolute;
+    right:18px;
+    bottom:18px;
+    width:260px;
+    max-width:80%;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.03));
+    border-radius:12px;
+    padding:10px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.5);
+  }
+  .shop-title{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin-bottom:8px;
+  }
+  .shop-list{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .shop-item{
+    display:flex;
+    gap:8px;
+    align-items:center;
+    padding:8px;
+    border-radius:10px;
+    background:rgba(0,0,0,0.12);
+  }
+  .skin-preview{
+    width:48px;
+    height:40px;
+    border-radius:8px;
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:700;
+  }
+  .shop-item .meta{
+    flex:1;
+  }
+  .shop-item .meta .name{
+    font-weight:700;
+    font-size:14px;
+  }
+  .shop-item .meta .price{
+    font-size:12px;
+    color:var(--muted);
+  }
+  .shop-item .actions{
+    display:flex;
+    gap:6px;
+  }
+
+  /* Small screen adjustments */
+  @media (max-width:640px){
+    .counter{ min-width:86px; padding:6px 8px; }
+    .counter .value{ font-size:14px; }
+    .shop-panel{ right:12px; bottom:90px; width:220px; }
+    .onscreen-ctrls{ left:12px; bottom:12px; }
+    canvas#game{ height:62vh; }
+  }
+
+  /* Tooltip small hint */
+  .hint{
+    font-size:12px;
+    color:var(--muted);
+    margin-top:6px;
+  }
+
+  /* Simple buy/equip button style */
+  .btn{
+    background:var(--accent);
+    color:#04121c;
+    padding:6px 10px;
+    border-radius:8px;
+    border:none;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .btn.ghost{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.06);
+    color:var(--muted);
+  }
+
+  /* Small label for skin current */
+  .skin-label{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .skin-dot{
+    width:14px;height:14px;border-radius:4px;border:2px solid rgba(255,255,255,0.04);
+  }
+
+  /* Modal overlay (for larger shop) - not required but available) */
+  .hidden{ display:none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="counters">
+      <div class="counter" title="Naranjas atrapadas">
+        <div>
+          <div class="label">Naranjas</div>
+          <div id="orangesVal" class="value">0</div>
+        </div>
+      </div>
+      <div class="counter" title="Monedas disponibles">
+        <div>
+          <div class="label">Monedas</div>
+          <div id="coinsVal" class="value">0</div>
+        </div>
+      </div>
+      <div class="counter" title="Skin equipado">
+        <div class="skin-label">
+          <div class="label">Skin</div>
+          <div id="currentSkinName" class="value" style="color:#fff">Básico</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="convertBtn" class="simple" title="Convertir todas las naranjas a monedas (1:1)">Convertir Naranjas</button>
+      <button id="openShop" class="simple" title="Abrir Tienda">Tienda</button>
+      <button id="resetBtn" class="simple" title="Resetear monedas y progreso">Reset</button>
+    </div>
+  </div>
+
+  <div class="game-wrap">
+    <canvas id="game"></canvas>
+
+    <!-- On-screen mobile directional buttons -->
+    <div class="onscreen-ctrls" aria-hidden="true">
+      <div id="btnLeft" class="dir-btn">◀</div>
+      <div id="btnRight" class="dir-btn">▶</div>
+    </div>
+
+    <!-- Shop panel -->
+    <div id="shop" class="shop-panel" aria-hidden="false">
+      <div class="shop-title">
+        <div style="font-weight:800">Tienda</div>
+        <div style="font-size:12px;color:var(--muted)">Equipa y compra skins</div>
+      </div>
+      <div class="shop-list" id="shopList"></div>
+      <div style="margin-top:8px;display:flex;gap:8px;justify-content:space-between;align-items:center;">
+        <div class="hint">Comprar cambia tu apariencia inmediatamente.</div>
+        <button id="closeShop" class="btn ghost">Cerrar</button>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+/*
+ Orange Collector - single-file game
+ - Character moves left/right (keyboard + onscreen + touch swipe)
+ - Grapes fall from top with random X and speed
+ - Collision detection: player catches grapes -> oranges++
+ - Convert oranges to coins (1:1)
+ - Shop to buy skins and equip them immediately
+ - Responsive layout
+*/
+
+// Canvas setup with devicePixelRatio scaling
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d', { alpha: false });
+
+// Game state
+let state = {
+  oranges: 0,
+  coins: 0,
+  currentSkin: 'basic', // basic, red, green
+  ownedSkins: { basic: true, red: false, green: false },
+  // gameplay
+  player: null,
+  grapes: [],
+  spawnTimer: 0,
+  spawnInterval: 700,
+  running: true,
+  moveLeft: false,
+  moveRight: false,
+  touchTargetX: null,
+  lastTime: 0,
+};
+
+// Skin definitions
+const skins = {
+  basic: { name: 'Básico', color: '#ffd27f', cost: 0 },
+  red:   { name: 'Rojo',   color: '#ff6b6b', cost: 10 },
+  green: { name: 'Verde',  color: '#5eead4', cost: 18 }
+};
+
+// DOM refs
+const orangesVal = document.getElementById('orangesVal');
+const coinsVal = document.getElementById('coinsVal');
+const currentSkinName = document.getElementById('currentSkinName');
+const convertBtn = document.getElementById('convertBtn');
+const openShopBtn = document.getElementById('openShop');
+const shopPanel = document.getElementById('shop');
+const shopList = document.getElementById('shopList');
+const closeShop = document.getElementById('closeShop');
+const btnLeft = document.getElementById('btnLeft');
+const btnRight = document.getElementById('btnRight');
+const resetBtn = document.getElementById('resetBtn');
+
+// Player class
+class Player {
+  constructor(w, h){
+    this.width = Math.max(48, Math.round(w * 0.12)); // relative to canvas width
+    this.height = Math.max(24, Math.round(h * 0.06));
+    this.x = (w - this.width) / 2;
+    this.y = h - this.height - 12;
+    this.speed = 420; // px/s
+    this.skin = state.currentSkin;
+  }
+  update(dt, canvasW, canvasH){
+    this.height = Math.max(24, Math.round(canvasH * 0.06));
+    this.width = Math.max(48, Math.round(canvasW * 0.12));
+    this.y = canvas.height / devicePixelRatio - this.height - 12;
+
+    // movement via keys
+    if(state.moveLeft) this.x -= this.speed * dt;
+    if(state.moveRight) this.x += this.speed * dt;
+
+    // movement via touch drag target
+    if(state.touchTargetX !== null){
+      let target = state.touchTargetX - this.width/2;
+      // smooth follow
+      const maxDelta = this.speed * dt * 1.4;
+      if(Math.abs(target - this.x) < maxDelta) this.x = target;
+      else this.x += Math.sign(target - this.x) * maxDelta;
+    }
+
+    // clamp
+    if(this.x < 6) this.x = 6;
+    if(this.x + this.width > canvasW - 6) this.x = canvasW - 6 - this.width;
+  }
+  draw(ctx){
+    // body rectangle with skin color
+    const skin = skins[state.currentSkin] || skins.basic;
+    // draw shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(this.x + this.width/2, this.y + this.height + 8, this.width*0.55, 8, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // main body
+    ctx.fillStyle = skin.color;
+    roundRect(ctx, this.x, this.y, this.width, this.height, 8);
+    ctx.fill();
+
+    // accent - visor or strip
+    ctx.fillStyle = '#04121c80';
+    roundRect(ctx, this.x + 8, this.y + 6, this.width - 16, Math.max(6, this.height*0.25), 6);
+    ctx.fill();
+
+    // small emblem showing skin initial
+    ctx.fillStyle = '#04121c';
+    ctx.font = `${Math.max(10, this.height*0.35)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = state.currentSkin === 'basic' ? 'B' : (state.currentSkin === 'red' ? 'R' : 'G');
+    ctx.fillText(label, this.x + this.width - 18, this.y + this.height/2 + 2);
+  }
+}
+
+// Utility: rounded rectangle path
+function roundRect(ctx, x, y, w, h, r){
+  const radius = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+// Grapes: simple circles falling
+function spawnGrape(canvasW){
+  const radius = randRange(8, 16) * (devicePixelRatio>1?1.2:1);
+  const x = randRange(radius + 8, canvasW - radius - 8);
+  const speed = randRange(80, 260) + Math.random()*80; // px/s
+  const hueChoices = ['#7f5aff', '#6fceff', '#b06aff', '#a84dff'];
+  const color = hueChoices[Math.floor(Math.random()*hueChoices.length)];
+  state.grapes.push({ x, y: -radius*2, r: radius, speed, color, wobble: Math.random()*Math.PI*2 });
+}
+
+// Random helper
+function randRange(min, max){ return min + Math.random()*(max-min); }
+
+// Resize canvas to CSS size * devicePixelRatio
+let devicePixelRatio = Math.max(1, window.devicePixelRatio || 1);
+function resizeCanvas(){
+  devicePixelRatio = Math.max(1, window.devicePixelRatio || 1);
+  // match CSS size
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.round(rect.width * devicePixelRatio);
+  canvas.height = Math.round(rect.height * devicePixelRatio);
+  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+  // update player dimensions if exists
+  if(state.player) {
+    state.player.update(0, canvas.width/devicePixelRatio, canvas.height/devicePixelRatio);
+  }
+}
+new ResizeObserver(resizeCanvas).observe(canvas);
+window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 300));
+resizeCanvas();
+
+// Main update/draw loop
+function loop(ts){
+  if(!state.running) return;
+  if(!state.lastTime) state.lastTime = ts;
+  const dt = Math.min(0.032, (ts - state.lastTime) / 1000); // clamp dt
+  state.lastTime = ts;
+
+  // Spawn logic
+  state.spawnTimer += dt * 1000;
+  if(state.spawnTimer > state.spawnInterval){
+    state.spawnTimer = 0;
+    // randomize next interval a bit
+    state.spawnInterval = randRange(380, 1100);
+    spawnGrape(canvas.width / devicePixelRatio);
+  }
+
+  update(dt);
+  draw();
+
+  requestAnimationFrame(loop);
+}
+
+// Update game physics & collisions
+function update(dt){
+  const cw = canvas.width / devicePixelRatio;
+  const ch = canvas.height / devicePixelRatio;
+
+  // update player
+  state.player.update(dt, cw, ch);
+
+  // update grapes
+  for(let i = state.grapes.length - 1; i >= 0; i--){
+    const g = state.grapes[i];
+    g.y += g.speed * dt;
+    g.wobble += dt * 6;
+    // horizontal subtle swing
+    g.x += Math.sin(g.wobble) * 6 * dt * 30 / devicePixelRatio;
+
+    // check collision: simple bounding overlap with player's top rectangle
+    const px = state.player.x;
+    const py = state.player.y;
+    const pw = state.player.width;
+    const ph = state.player.height;
+
+    if(g.y + g.r >= py && g.y - g.r <= py + ph){
+      if(g.x >= px - g.r && g.x <= px + pw + g.r){
+        // caught
+        state.grapes.splice(i,1);
+        state.oranges += 1;
+        updateUI();
+        continue;
+      }
+    }
+
+    // off-screen
+    if(g.y - g.r > ch + 40){
+      state.grapes.splice(i,1);
+    }
+  }
+}
+
+// Draw everything
+function draw(){
+  const w = canvas.width / devicePixelRatio;
+  const h = canvas.height / devicePixelRatio;
+
+  // background
+  ctx.fillStyle = '#07121a';
+  ctx.fillRect(0,0,w,h);
+
+  // decorative: falling faint lines or gradient
+  const grd = ctx.createLinearGradient(0,0,0,h);
+  grd.addColorStop(0, 'rgba(255,255,255,0.01)');
+  grd.addColorStop(1, 'rgba(0,0,0,0.03)');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0,0,w,h);
+
+  // draw grapes
+  for(const g of state.grapes){
+    // stem
+    ctx.fillStyle = 'rgba(30,20,10,0.6)';
+    ctx.fillRect(g.x - g.r*0.06, g.y - g.r*1.05, g.r*0.12, g.r*0.45);
+    // shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y + g.r*0.6, g.r*0.9, g.r*0.5, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // grape body with highlight
+    ctx.fillStyle = g.color;
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, g.r, g.r*0.85, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(g.x - g.r*0.25, g.y - g.r*0.25, g.r*0.33, g.r*0.22, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // ground line
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  ctx.fillRect(0, h - 6, w, 6);
+
+  // player
+  state.player.draw(ctx);
+}
+
+// UI updates
+function updateUI(){
+  orangesVal.textContent = state.oranges;
+  coinsVal.textContent = state.coins;
+  currentSkinName.textContent = skins[state.currentSkin].name;
+  currentSkinName.style.color = skins[state.currentSkin].color;
+  // reflect shop buttons
+  renderShop();
+}
+
+// Convert oranges to coins (1:1)
+convertBtn.addEventListener('click', () => {
+  if(state.oranges <= 0) return;
+  state.coins += state.oranges;
+  state.oranges = 0;
+  saveState();
+  updateUI();
+});
+
+// Shop open/close
+openShopBtn.addEventListener('click', () => {
+  shopPanel.style.display = 'block';
+});
+closeShop.addEventListener('click', () => {
+  shopPanel.style.display = 'none';
+});
+
+// Reset
+resetBtn.addEventListener('click', () => {
+  if(!confirm('¿Resetear progreso? Esto eliminará tus monedas y compras.')) return;
+  state.coins = 0;
+  state.oranges = 0;
+  state.ownedSkins = { basic: true, red: false, green: false };
+  state.currentSkin = 'basic';
+  saveState(true);
+  updateUI();
+});
+
+// Build shop list
+function renderShop(){
+  shopList.innerHTML = '';
+  for(const key of Object.keys(skins)){
+    const sk = skins[key];
+    const item = document.createElement('div');
+    item.className = 'shop-item';
+    const preview = document.createElement('div');
+    preview.className = 'skin-preview';
+    preview.style.background = sk.color;
+    preview.textContent = sk.name.charAt(0);
+    preview.style.color = '#04121c';
+    preview.style.fontWeight = '900';
+    preview.style.fontSize = '14px';
+    preview.style.boxShadow = 'inset 0 -6px 12px rgba(0,0,0,0.12)';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = sk.name;
+    const price = document.createElement('div');
+    price.className = 'price';
+    price.textContent = sk.cost > 0 ? `Precio: ${sk.cost} monedas` : 'Gratis';
+    meta.appendChild(name);
+    meta.appendChild(price);
+
+    const actions = document.createElement('div');
+    actions.className = 'actions';
+
+    // Equip or Buy button
+    if(state.ownedSkins[key]){
+      const equipBtn = document.createElement('button');
+      equipBtn.className = 'btn';
+      equipBtn.textContent = state.currentSkin === key ? 'Equipado' : 'Equipar';
+      equipBtn.disabled = state.currentSkin === key;
+      equipBtn.addEventListener('click', () => {
+        state.currentSkin = key;
+        saveState();
+        updateUI();
+      });
+      actions.appendChild(equipBtn);
+    } else {
+      const buyBtn = document.createElement('button');
+      buyBtn.className = 'btn';
+      buyBtn.textContent = `Comprar (${sk.cost})`;
+      buyBtn.disabled = state.coins < sk.cost;
+      buyBtn.addEventListener('click', () => {
+        if(state.coins >= sk.cost){
+          state.coins -= sk.cost;
+          state.ownedSkins[key] = true;
+          state.currentSkin = key;
+          saveState();
+          updateUI();
+        } else {
+          alert('No tienes suficientes monedas.');
+        }
+      });
+      actions.appendChild(buyBtn);
+    }
+
+    item.appendChild(preview);
+    item.appendChild(meta);
+    item.appendChild(actions);
+    shopList.appendChild(item);
+  }
+}
+
+// Input handling: keyboard
+window.addEventListener('keydown', (e) => {
+  if(e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.moveLeft = true;
+  if(e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.moveRight = true;
+});
+window.addEventListener('keyup', (e) => {
+  if(e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.moveLeft = false;
+  if(e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.moveRight = false;
+});
+
+// On-screen buttons
+btnLeft.addEventListener('pointerdown', (e) => { e.preventDefault(); state.moveLeft = true; });
+btnLeft.addEventListener('pointerup', () => { state.moveLeft = false; });
+btnLeft.addEventListener('pointerleave', () => { state.moveLeft = false; });
+
+btnRight.addEventListener('pointerdown', (e) => { e.preventDefault(); state.moveRight = true; });
+btnRight.addEventListener('pointerup', () => { state.moveRight = false; });
+btnRight.addEventListener('pointerleave', () => { state.moveRight = false; });
+
+// Touch and mouse on canvas for swipe/drag: set target X
+let pointerDown = false;
+canvas.addEventListener('pointerdown', (e) => {
+  pointerDown = true;
+  canvas.setPointerCapture(e.pointerId);
+  const rect = canvas.getBoundingClientRect();
+  state.touchTargetX = (e.clientX - rect.left);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if(!pointerDown) return;
+  const rect = canvas.getBoundingClientRect();
+  state.touchTargetX = (e.clientX - rect.left);
+});
+canvas.addEventListener('pointerup', (e) => {
+  pointerDown = false;
+  try { canvas.releasePointerCapture(e.pointerId); } catch(_) {}
+  // keep last target for gentle follow, then null after short timeout
+  setTimeout(()=> state.touchTargetX = null, 300);
+});
+canvas.addEventListener('pointercancel', () => { pointerDown = false; state.touchTargetX = null; });
+
+// Prevent context menu on long touch
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Persist state (localStorage)
+const STORAGE_KEY = 'orange_collector_v1';
+function saveState(forceFullReset = false){
+  if(forceFullReset){
+    localStorage.removeItem(STORAGE_KEY);
+    return;
+  }
+  const toSave = {
+    coins: state.coins,
+    oranges: state.oranges,
+    currentSkin: state.currentSkin,
+    ownedSkins: state.ownedSkins
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+}
+function loadState(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(!raw) return;
+  try {
+    const s = JSON.parse(raw);
+    if(typeof s.coins === 'number') state.coins = s.coins;
+    if(typeof s.oranges === 'number') state.oranges = s.oranges;
+    if(typeof s.currentSkin === 'string') state.currentSkin = s.currentSkin;
+    if(typeof s.ownedSkins === 'object') state.ownedSkins = Object.assign({}, state.ownedSkins, s.ownedSkins);
+  } catch(e){ console.warn('No se pudo cargar el progreso guardado.'); }
+}
+
+// Init
+function init(){
+  // load saved
+  loadState();
+
+  // instantiate player
+  state.player = new Player(canvas.width/devicePixelRatio, canvas.height/devicePixelRatio);
+  state.player.skin = state.currentSkin;
+
+  // initial grapes
+  for(let i=0;i<6;i++) spawnGrape(canvas.width/devicePixelRatio);
+
+  updateUI();
+  renderShop();
+  requestAnimationFrame(loop);
+}
+init();
+
+// Save periodically
+setInterval(() => saveState(), 2000);
+
+// Utility: friendly FPS/log (not displayed)
+function debugLog(msg){ /* console.log(msg); */ }
+
+</script>
+</body>
+</html>
